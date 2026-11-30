@@ -865,13 +865,14 @@
     const catalog = Array.isArray(live.modelCatalog) ? live.modelCatalog.filter(Boolean) : [];
     const periodModels = (live.models || []).map(function (x) { return x.name; }).filter(function (name) { return name && !/chưa (có model|xác định)/i.test(name); });
     const ticketModels = (live.tickets || []).map(function (x) { return x.model; }).filter(function (name) { return name && !/chưa (có model|xác định)/i.test(name); });
-    return Array.from(new Set(catalog.concat(periodModels,ticketModels))).sort(function (a,b) { return a.localeCompare(b,'vi',{sensitivity:'base',numeric:true}); });
+    const models = catalog.concat(periodModels,ticketModels).map(failureModelGroup).filter(Boolean);
+    return Array.from(new Set(models)).sort(function (a,b) { return a.localeCompare(b,'vi',{sensitivity:'base',numeric:true}); });
   }
 
   function syncFailureModelOptions() {
     const select = q('#sg-fail-model');
     if (!select) return;
-    const current = select.value;
+    const current = failureModelGroup(select.value);
     const models = failureModels();
     select.replaceChildren();
     models.forEach(function (name) {
@@ -889,21 +890,26 @@
     }
   }
 
-  function normalizeModelName(value) {
-    return String(value || '').toUpperCase().replace(/[^A-Z0-9]/g,'');
+  function failureModelGroup(value) {
+    return String(value || '').trim().toUpperCase().replace(/\s*-\s*/g,'-').replace(/-V\d+$/,'');
   }
 
   function failureStatsForPeriod(data, model) {
-    const key = normalizeModelName(model);
+    const key = failureModelGroup(model);
     const deviceStats = data && data.modelDeviceStats;
-    const deviceStat = (Array.isArray(deviceStats) ? deviceStats : []).find(function (x) { return (x.key || normalizeModelName(x.name)) === key; });
-    if (deviceStat) return { visits:Number(deviceStat.rowCount)||0, serialKeys:Array.isArray(deviceStat.uniqueSerialKeys)?deviceStat.uniqueSerialKeys:[], missingSerialRows:Number(deviceStat.missingSerialRows)||0, deduplicated:true };
-    // A current API response can legitimately have no row for the selected model
-    // in a month/year. Treat that period as an empty, deduplicated result instead
-    // of downgrading the whole cumulative calculation to the legacy visit count.
-    if (Array.isArray(deviceStats)) return { visits:0, serialKeys:[], missingSerialRows:0, deduplicated:true };
-    const row = ((data && data.models) || []).find(function (x) { return normalizeModelName(x.name) === key; });
-    return { visits:row?Number(row.count)||0:0, serialKeys:[], missingSerialRows:0, deduplicated:false };
+    const stats = { visits:0, serialKeys:[], missingSerialRows:0, deduplicated:Array.isArray(deviceStats) };
+    const rows = stats.deduplicated ? deviceStats : ((data && data.models) || []);
+    for (const row of rows) {
+      if (failureModelGroup(row.name) !== key) continue;
+      if (stats.deduplicated) {
+        stats.visits += Number(row.rowCount) || 0;
+        stats.missingSerialRows += Number(row.missingSerialRows) || 0;
+        if (Array.isArray(row.uniqueSerialKeys)) stats.serialKeys.push(...row.uniqueSerialKeys);
+      } else {
+        stats.visits += Number(row.count) || 0;
+      }
+    }
+    return stats;
   }
 
   function cumulativeFailurePeriods() {

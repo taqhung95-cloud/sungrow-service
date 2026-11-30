@@ -1,5 +1,9 @@
 # Sungrow Service Center - Current Implementation Handbook
 
+## Nhóm model khi tính tỷ lệ tiếp nhận
+
+Kiểm tra dữ liệu gộp model theo mã gốc sau khi chuẩn hóa chữ hoa, khoảng trắng quanh dấu gạch và bỏ hậu tố cuối dạng -V kèm chữ số. Quy tắc áp dụng cho danh sách chọn và phép đếm lũy kế. Mỗi S/N được tính một lần trong nhóm khi API trả dữ liệu S/N duy nhất.
+
 ## Kích thước nút báo cáo
 
 Hai nút Xem trước và Xuất Excel dùng cùng kích thước tối thiểu 104 × 36 px trên máy tính và 104 × 44 px khi có con trỏ cảm ứng. GitHub Pages nạp reports.css v5.
