@@ -42,13 +42,20 @@ export function runSavePipeline(code, mixed=false){
  }
  Object.assign(ctx,{spreadsheet_:()=>({getSheetByName:sheet}),SpreadsheetApp:{flush(){}},authenticate_:()=>({email:'manager@test',roleCode:'service_manager',isGlobalManager:true,centers:['Sungrow Service Center'],capabilities:{updateWorkOrder:true}}),audit_:()=>audits++,bumpPortalDatabaseRevision_:()=>++revision,getPortalDatabaseRevision_:()=>String(revision),syncDashboardProjectionCase_:()=>({ok:true}),syncPortalCaseIndexCase_:()=>({ok:true}),syncCaseDerived_:()=>({projection:{ok:true},index:{ok:true}})});
  const payload={workOrderId:'WORK',workflowStatus:'Hoàn tất kỹ thuật',diagnosisCompletedAt:'2026-10-02',technicalCompletedAt:'2026-10-03',outcome:'Đã sửa chữa',replacementType:'',note:'Done',gsp:'GSP',ma:'MA',issues:[{issueId:'ISSUE',code:'E1',name:'Error',confirmedAt:'2026-10-02',note:''}],parts:[{partUsageId:'PART',partNumber:'PN',name:'Board',quantity:2,receivedAt:'2026-10-02',usedAt:'2026-10-03',note:''}],holds:[{holdId:'HOLD',reason:'Internal',startAt:'2026-10-02',endAt:'2026-10-03',note:''}]};
- if(mixed){payload.issues=[];payload.parts=Array.from({length:20},(_,i)=>({partNumber:'NEW-'+i,name:'New part '+i,quantity:1,usedAt:'2026-10-03'}));payload.holds=[];}
+ if(mixed){payload.issues=[];payload.parts=Array.from({length:20},(_,i)=>({partNumber:'bp'+String(i).padStart(6,'0'),name:'New part '+i,quantity:1,usedAt:'2026-10-03'}));payload.holds=[];}
+ if(!mixed){
+  for(const invalid of ['12029','P01350','BP-04545','12345678','']){
+   assert.throws(()=>ctx.updateWorkOrder('token',{...payload,parts:[{...payload.parts[0],partNumber:invalid}]}),/Part Number/);
+  }
+  assert.equal(stats.writeCalls,0);
+ }
  assert.equal(ctx.updateWorkOrder('token',payload).ok,true);assert.equal(locks,0);assert.equal(audits,1);assert.equal(revision,1);
  const snapshot=Object.fromEntries(Object.entries(db).map(([name,t])=>[name,{headers:t.headers,rows:t.data.map(r=>Object.fromEntries(t.headers.map((h,i)=>[h,r[i]])))}]));
  const caseRow=snapshot[names.cases].rows.find(r=>r['Mã hồ sơ']==='CASE');assert.equal(caseRow['Trạng thái hồ sơ'],'Sẵn sàng trả khách');assert.equal(caseRow.Unused0,'');
  const parts=snapshot[names.parts].rows.filter(r=>r['Mã công việc']==='WORK');assert.equal(parts.length,mixed?20:1);
  assert.ok(snapshot[names.cases].rows.filter(r=>r['Mã hồ sơ']!=='CASE').every(r=>r.Unused0==='Preserve'));
- if(!mixed){assert.equal(parts[0]['Mã sử dụng linh kiện'],'PART');assert.equal(parts[0]['Số lượng'],2);}
+ if(!mixed){assert.equal(parts[0]['Mã sử dụng linh kiện'],'PART');assert.equal(parts[0]['Số lượng'],2);assert.equal(parts[0]['Mã linh kiện (Part Number)'],'PN');}
+ else assert.ok(parts.every(p=>/^BP[0-9]{6}$/.test(p['Mã linh kiện (Part Number)'])));
  return {stats,snapshot:plain(snapshot)};
 }
 const unchanged=runSavePipeline(source),mixed=runSavePipeline(source,true);

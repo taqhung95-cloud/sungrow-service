@@ -1,5 +1,9 @@
 # Sungrow Service Center - Current Implementation Handbook
 
+## Part Number khi cập nhật công việc
+
+Dòng linh kiện mới hoặc mã đã sửa cần đúng 8 ký tự ASCII, có cả chữ và số. Chữ thường được chuyển thành chữ hoa. Biểu mẫu chỉ gợi ý các mã hợp lệ từ danh sách linh kiện đã ghi nhận và điền tên khi ô tên đang trống. Mã lịch sử giữ nguyên nếu người dùng lưu thay đổi khác. Kiểm tra phía máy chủ nằm trong Code.gs và FanLots.gs.
+
 ## Nhóm model khi tính tỷ lệ tiếp nhận
 
 Kiểm tra dữ liệu gộp model theo mã gốc sau khi chuẩn hóa chữ hoa, khoảng trắng quanh dấu gạch và bỏ hậu tố cuối dạng -V kèm chữ số. Quy tắc áp dụng cho danh sách chọn và phép đếm lũy kế. Mỗi S/N được tính một lần trong nhóm khi API trả dữ liệu S/N duy nhất.

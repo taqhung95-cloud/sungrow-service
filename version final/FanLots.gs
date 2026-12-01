@@ -100,7 +100,7 @@ function flPartUsageRequests_(work, action, requestId, scope, upperDate) {
   if(!Array.isArray(parts)||!Array.isArray(ids)||parts.length+ids.length>20)throw publicError_('Tối đa 20 dòng linh kiện cho mỗi lần xử lý.');
   var requests=[],entries=[],seen={};
   function entry(part,existing,index){
-    var pn=required_(part.partNumber,'Part Number'),name=required_(part.name,'Tên linh kiện'),qty=Number(part.quantity),note=clean_(part.note),date;
+    var pn=existing?required_(part.partNumber,'Part Number'):requirePartNumber_(part.partNumber),name=required_(part.name,'Tên linh kiện'),qty=Number(part.quantity),note=clean_(part.note),date;
     try{date=SungrowFanLotRules.day(part.usedAt||upperDate);}catch(e){throw publicError_(e.message);}
     if(pn.length>100||name.length>500||note.length>2000)throw publicError_('Thông tin linh kiện quá dài.');
     if(!Number.isSafeInteger(qty)||qty<1||qty>100000)throw publicError_('Số lượng linh kiện không hợp lệ.');

@@ -1013,6 +1013,20 @@ function updateWorkOrderUnlocked_(idToken, payload) {
   }
   validateTechnicalDates_(record, changes);
   assertSlaHoldsForCase_(caseRecord,slaReadyAt,iso_(caseRecord['Ngày trả khách']),workOrderId,payload.holds||[]);
+  const partTable = readScopedTable_(SHEETS.parts, 'Mã công việc', [workOrderId]);
+  const currentPartNumbers = new Map(partTable.rows.filter(function (row) {
+    return row['Mã công việc'] === workOrderId;
+  }).map(function (row) {
+    return [clean_(row['Mã sử dụng linh kiện']), clean_(row['Mã linh kiện (Part Number)'])];
+  }));
+  const parts = (payload.parts || []).filter(function (item) {
+    return clean_(item.partNumber) || clean_(item.name);
+  }).map(function (item) {
+    const id = clean_(item.partUsageId);
+    const number = clean_(item.partNumber);
+    const saved = id && currentPartNumbers.has(id) && currentPartNumbers.get(id) === number;
+    return Object.assign({}, item, { partNumber: saved ? number : requirePartNumber_(number) });
+  });
   if (['GSP', 'MA'].some(function (name) { return caseTable.headers.indexOf(name) < 0; })) {
     ensureSheetColumns_(SHEETS.cases, ['GSP', 'MA']);
     caseTable.headers = tableHeaders_(SHEETS.cases);
@@ -1020,7 +1034,7 @@ function updateWorkOrderUnlocked_(idToken, payload) {
   if(changes['Loại thiết bị đổi']==='Fan'&&typeof allowListValidationValue_==='function')allowListValidationValue_(SHEETS.workOrders,table.headers,record.__rowNumber,'Loại thiết bị đổi','Fan','Quy tắc loại thiết bị đổi cần quản lý đối soát.');
   updateObjectRow_(SHEETS.workOrders, table.headers, record.__rowNumber, changedRowValues_(record, changes));
   updateCaseAfterWork_(record['Mã hồ sơ'], actor, changes, caseTable, { 'GSP': gsp, 'MA': ma });
-  replaceWorkOrderChildren_(actor, workOrderId, payload.issues || [], payload.parts || []);
+  replaceWorkOrderChildren_(actor, workOrderId, payload.issues || [], parts, partTable);
   if (changes['Ngày hoàn tất kỹ thuật'] && (payload.parts || []).some(function (part) {
     return (clean_(part.partNumber) || clean_(part.name)) && !parseDateOptional_(part.usedAt);
   })) fillMissingPartUsageDates_(workOrderId, changes['Ngày hoàn tất kỹ thuật']);
@@ -1867,7 +1881,21 @@ function publicWorkOrder_(work, issues, parts, holds) {
   };
 }
 
-function replaceWorkOrderChildren_(actor, workOrderId, issues, parts) {
+function normalizePartNumber_(value) {
+  return clean_(value).replace(/[a-z]/g, function (letter) { return letter.toUpperCase(); });
+}
+
+function validPartNumber_(value) {
+  return /^(?=.*[A-Z])(?=.*[0-9])[A-Z0-9]{8}$/.test(value);
+}
+
+function requirePartNumber_(value) {
+  const number = normalizePartNumber_(value);
+  if (!validPartNumber_(number)) throw publicError_('Part Number phải có đúng 8 ký tự, gồm chữ cái A–Z và chữ số 0–9. Ví dụ BP004545.');
+  return number;
+}
+
+function replaceWorkOrderChildren_(actor, workOrderId, issues, parts, partTable) {
   const issueTable = readScopedTable_(SHEETS.issues, 'Mã công việc', [workOrderId]);
   const currentIssues = issueTable.rows.filter(function (row) { return row['Mã công việc'] === workOrderId && clean_(row['Loại ghi nhận']) !== 'Hiện tượng ban đầu'; });
   const currentIssueById = currentIssues.reduce(function (map, row) { map[clean_(row['Mã ghi nhận lỗi'])] = row; return map; }, {});
@@ -1890,7 +1918,6 @@ function replaceWorkOrderChildren_(actor, workOrderId, issues, parts) {
   appendObjects_(SHEETS.issues, newIssues, issueTable.headers);
   deleteRowsDescending_(SHEETS.issues, currentIssues.filter(function (row) { return !keptIssueIds[clean_(row['Mã ghi nhận lỗi'])]; }).map(function (row) { return row.__rowNumber; }));
 
-  const partTable = readScopedTable_(SHEETS.parts, 'Mã công việc', [workOrderId]);
   const currentParts = partTable.rows.filter(function (row) { return row['Mã công việc'] === workOrderId; });
   const currentPartById = currentParts.reduce(function (map, row) { map[clean_(row['Mã sử dụng linh kiện'])] = row; return map; }, {});
   const keptPartIds = {};
